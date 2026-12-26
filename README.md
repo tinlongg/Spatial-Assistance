@@ -2,6 +2,16 @@
 
 A local **Model Context Protocol (`MCPServer`)** server that equips local Ollama models (such as `qwen2.5:14b`) with deterministic geospatial tools powered by `geopandas`, `shapely`, and `pyproj`.
 
+## Demo
+
+![MCP Spatial Assistant Demo](docs/demo.gif)
+
+- **Recording checklist:** Drag GeoJSON → ask question → inspect tool trace + map update.
+
+## Local-First Privacy
+
+All geospatial datasets, uploaded layers, and exported outputs stay strictly on your local machine inside `SPATIAL_DATA_DIR`. Inference runs locally through Ollama and deterministic Python tooling (`geopandas`, `shapely`, `pyproj`)—user data is never uploaded to external APIs or third-party cloud services.
+
 ## Features & Tools
 
 All tools run over `stdio` transport, enforce strict CRS validation, cap preview rows (`SPATIAL_MAX_ROWS`, default `20`), and restrict file access to `SPATIAL_DATA_DIR` (default `./data`):
@@ -24,7 +34,12 @@ Spatial-Assistance/
 ├── src/
 │   └── spatial_mcp/
 │       ├── __init__.py
-│       └── server.py         # MCP stdio server
+│       ├── models.py         # Pydantic models & schemas
+│       ├── server.py         # MCP stdio server
+│       ├── tools.py          # Shared deterministic geospatial tools
+│       ├── web.py            # Optional FastAPI local web UI
+│       └── static/
+│           └── index.html    # Single-page MapLibre + chat UI
 ├── tests/
 │   └── test_tools.py         # Pytest unit tests
 ├── .env.example              # Environment configuration template
@@ -48,6 +63,26 @@ Optionally copy `.env.example` to `.env` and adjust `SPATIAL_DATA_DIR` (defaults
 ```bash
 cp .env.example .env
 ```
+
+## Quickstart: Local Web UI (No MCP Client Required)
+
+1. **Fetch sample data** (or drag-and-drop your own `.geojson`, `.gpkg`, `.parquet`, or zipped `.shp` in the UI):
+   ```bash
+   python scripts/fetch_sample_data.py
+   ```
+2. **Ensure Ollama has `qwen2.5:14b`** running (`ollama serve` & `ollama pull qwen2.5:14b`).
+3. **Launch the web UI** (opens `http://127.0.0.1:8000` automatically):
+   ```bash
+   spatial-mcp-ui
+   ```
+   *(Or run `python -m spatial_mcp.web`.)*
+
+### Web UI Highlights
+
+- **Full-Bleed Dark-Mode Map**: Built with MapLibre GL JS, floating glassmorphic layer/chat panels, cyan vector overlays, and dark-themed feature attribute popups on click.
+- **Basemap Switcher with Previews**: Switch between Carto Dark Matter, Positron, Voyager, Esri Satellite, World Topo, and OpenStreetMap from a visual preview grid.
+- **Compact AI Model Popover**: Click the status pill in the top-right header to switch between **Local Ollama**, **Google Gemini**, and **Anthropic Claude**, pick a model, or adjust temperature under **Advanced**.
+- **Markdown & Tool Traces**: Assistant responses render formatted lists, bold text, inline code pills, and expandable MCP tool-call execution cards.
 
 ## Sample Data
 

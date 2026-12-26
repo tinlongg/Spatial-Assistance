@@ -1,0 +1,1811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCP Spatial Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: rgba(13, 19, 33, 0.78);
+      --panel-solid: #0f172a;
+      --panel-elevated: rgba(22, 31, 51, 0.72);
+      --panel-hover: rgba(30, 41, 59, 0.85);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #e2e8f0;
+      --text-bright: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #22d3ee;
+      --accent-dim: rgba(34, 211, 238, 0.14);
+      --accent-border: rgba(34, 211, 238, 0.35);
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --warn-border: #f59e0b;
+      --ok: #34d399;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --shadow-glass: 0 16px 40px rgba(0, 0, 0, 0.55);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select {
+      font-family: inherit;
+    }
+
+    /* Subtle custom scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.22); }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 20px;
+      background: rgba(9, 13, 24, 0.92);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.75);
+    }
+
+    header h1 {
+      font-size: 15px;
+      margin: 0;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-bright);
+    }
+
+    .model-popover-wrap {
+      position: relative;
+    }
+
+    .model-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .model-pill-btn:hover,
+    .model-pill-btn[aria-expanded="true"] {
+      border-color: var(--accent-border);
+      background: rgba(34, 211, 238, 0.08);
+    }
+
+    .model-pill-chevron {
+      font-size: 10px;
+      color: var(--muted);
+      transition: transform 0.15s;
+    }
+    .model-pill-btn[aria-expanded="true"] .model-pill-chevron {
+      transform: rotate(180deg);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+    .status-dot.ok {
+      background: var(--ok);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+    }
+    .status-dot.warn {
+      background: #fbbf24;
+      box-shadow: 0 0 8px rgba(251, 191, 36, 0.6);
+    }
+    .status-dot.err {
+      background: #f87171;
+      box-shadow: 0 0 8px rgba(248, 113, 113, 0.7);
+    }
+
+    .model-popover {
+      position: absolute;
+      top: calc(100% + 10px);
+      right: 0;
+      width: 316px;
+      background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      z-index: 50;
+    }
+    .model-popover[hidden] {
+      display: none;
+    }
+
+    .popover-status-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .popover-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .popover-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .model-popover select,
+    .model-popover input[type="password"] {
+      width: 100%;
+      background: rgba(7, 11, 20, 0.8);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .model-popover select {
+      font-family: var(--font-sans);
+    }
+    .model-popover select#model-select,
+    .model-popover input[type="password"] {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+    .model-popover select:focus,
+    .model-popover input[type="password"]:focus {
+      border-color: var(--accent);
+    }
+
+    .popover-advanced {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+    .popover-advanced summary {
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .popover-advanced summary:hover {
+      color: var(--text);
+    }
+    .popover-advanced summary::after {
+      content: "▸";
+      font-size: 11px;
+      transition: transform 0.15s;
+    }
+    .popover-advanced[open] summary::after {
+      transform: rotate(90deg);
+    }
+    .temp-row {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .temp-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text);
+    }
+    .temp-value {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--accent);
+    }
+    .temp-row input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    #warning-banner {
+      display: none;
+      padding: 8px 20px;
+      background: var(--warn-bg);
+      border-bottom: 1px solid var(--warn-border);
+      color: #fde68a;
+      font-size: 13px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 20;
+    }
+    #warning-banner.error {
+      background: rgba(239, 68, 68, 0.16);
+      border-bottom-color: #ef4444;
+      color: #fecaca;
+    }
+    .banner-dismiss {
+      background: none;
+      border: 1px solid currentColor;
+      color: inherit;
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 11px;
+      cursor: pointer;
+      opacity: 0.85;
+    }
+    .banner-dismiss:hover { opacity: 1; }
+
+    /* Full-bleed main area with floating glassmorphic sidebar & chat */
+    .layout {
+      flex: 1;
+      position: relative;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .map-pane {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+    }
+
+    .map-overlay {
+      position: absolute;
+      top: 16px;
+      left: 324px;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text);
+      pointer-events: none;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      z-index: 5;
+      max-width: calc(100% - 780px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Basemap switcher with visual preview thumbnails */
+    .basemap-control {
+      position: absolute;
+      left: 324px;
+      bottom: 16px;
+      z-index: 8;
+    }
+    .basemap-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 5px 11px 5px 6px;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .basemap-btn:hover,
+    .basemap-btn[aria-expanded="true"] {
+      border-color: var(--accent-border);
+      background: rgba(15, 23, 42, 0.92);
+    }
+    .basemap-btn-thumb {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: #0b111e;
+    }
+    .basemap-btn-chevron {
+      font-size: 10px;
+      color: var(--muted);
+      transition: transform 0.15s;
+    }
+    .basemap-btn[aria-expanded="true"] .basemap-btn-chevron {
+      transform: rotate(180deg);
+    }
+
+    .basemap-popover {
+      position: absolute;
+      bottom: calc(100% + 10px);
+      left: 0;
+      width: 328px;
+      background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+      z-index: 40;
+    }
+    .basemap-popover[hidden] {
+      display: none;
+    }
+    .basemap-popover-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 0 0 10px 0;
+    }
+    .basemap-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .basemap-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 6px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(7, 11, 20, 0.65);
+      color: var(--text);
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .basemap-card:hover {
+      border-color: var(--border-strong);
+      background: rgba(30, 41, 59, 0.72);
+    }
+    .basemap-card.active {
+      border-color: var(--accent);
+      background: rgba(34, 211, 238, 0.1);
+    }
+    .basemap-thumb {
+      width: 100%;
+      height: 66px;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: #070b14;
+      display: block;
+    }
+    .basemap-card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 0 2px;
+    }
+    .basemap-card-name {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-bright);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .basemap-card-tag {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .basemap-card.active .basemap-card-tag {
+      color: var(--accent);
+    }
+
+    /* Offset MapLibre bottom-right attribution out from under the chat panel */
+    .maplibregl-ctrl-bottom-right {
+      right: 452px !important;
+      bottom: 8px !important;
+    }
+
+    .sidebar, .chat-pane {
+      position: absolute;
+      top: 16px;
+      bottom: 16px;
+      background: var(--panel);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-glass);
+      z-index: 10;
+    }
+
+    .sidebar {
+      left: 16px;
+      width: 292px;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 14px;
+      overflow-y: auto;
+    }
+
+    .dropzone {
+      border: 1.5px dashed rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.02);
+      padding: 16px 12px;
+      text-align: center;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, color 0.15s;
+    }
+    .dropzone:hover {
+      border-color: rgba(34, 211, 238, 0.45);
+      background: rgba(34, 211, 238, 0.05);
+    }
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      color: var(--text-bright);
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .refresh-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 9px;
+      border-radius: 6px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .refresh-btn:hover {
+      background: var(--accent-dim);
+      border-color: var(--accent-border);
+    }
+
+    .layer-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .layer-item {
+      position: relative;
+      background: var(--panel-elevated);
+      border: 1px solid var(--border);
+      border-left: 3px solid transparent;
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .layer-item:hover {
+      border-color: var(--border-strong);
+      background: var(--panel-hover);
+    }
+    .layer-item.active {
+      border-color: var(--accent-border);
+      border-left: 3px solid var(--accent);
+      background: rgba(34, 211, 238, 0.09);
+    }
+
+    .layer-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .layer-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .layer-name {
+      flex: 1;
+      min-width: 0;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-bright);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .layer-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 5px;
+    }
+
+    .layer-tag {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #cbd5e1;
+    }
+
+    .delete-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 15px;
+      line-height: 1;
+      padding: 2px 6px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      transition: color 0.15s, background 0.15s;
+    }
+    .delete-btn:hover { color: #f87171; background: rgba(248, 113, 113, 0.14); }
+
+    .badge {
+      display: inline-block;
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--accent-dim);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+    }
+
+    .chat-pane {
+      right: 16px;
+      width: 424px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .starters {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .starter-btn {
+      background: var(--panel-elevated);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+    .starter-btn:hover:not(:disabled) {
+      border-color: var(--accent-border);
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+    .starter-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .msg {
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .msg.user {
+      background: var(--accent-dim);
+      border: 1px solid var(--accent-border);
+      color: var(--text-bright);
+      align-self: flex-end;
+      max-width: 88%;
+      white-space: pre-wrap;
+    }
+    .msg.assistant {
+      background: var(--panel-elevated);
+      border: 1px solid var(--border);
+      align-self: flex-start;
+      width: 100%;
+    }
+
+    /* Markdown rendering inside assistant messages */
+    .msg-content > :first-child { margin-top: 0; }
+    .msg-content > :last-child { margin-bottom: 0; }
+    .msg-content p { margin: 0 0 8px 0; }
+    .msg-content ul, .msg-content ol {
+      margin: 4px 0 8px 0;
+      padding-left: 20px;
+    }
+    .msg-content li { margin: 3px 0; }
+    .msg-content strong { color: var(--text-bright); font-weight: 600; }
+    .msg-content h1, .msg-content h2, .msg-content h3, .msg-content h4 {
+      color: var(--text-bright);
+      margin: 10px 0 6px 0;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .msg-content code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: rgba(34, 211, 238, 0.12);
+      color: #67e8f9;
+      border: 1px solid rgba(34, 211, 238, 0.24);
+      padding: 1px 6px;
+      border-radius: 6px;
+    }
+    .msg-content pre {
+      background: rgba(7, 11, 20, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      overflow-x: auto;
+      margin: 8px 0;
+    }
+    .msg-content pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--text);
+      font-size: 11.5px;
+    }
+    .msg-content blockquote {
+      margin: 6px 0;
+      padding-left: 10px;
+      border-left: 2px solid var(--accent);
+      color: var(--muted);
+    }
+
+    details.tool-trace {
+      margin-top: 10px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    details.tool-trace summary {
+      cursor: pointer;
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--accent-dim);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+      transition: background 0.15s;
+    }
+    details.tool-trace summary:hover { background: rgba(34, 211, 238, 0.2); }
+    .tool-call-card {
+      background: rgba(7, 11, 20, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      overflow-x: auto;
+    }
+    .tool-call-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+    .tool-call-name { color: var(--text-bright); font-weight: 600; }
+    .tool-call-meta { display: flex; align-items: center; gap: 6px; }
+    .tool-status {
+      font-size: 10px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .tool-status.ok { background: rgba(52, 211, 153, 0.15); color: var(--ok); }
+    .tool-status.err { background: rgba(248, 113, 113, 0.15); color: #f87171; }
+    .tool-duration { color: var(--muted); }
+    .tool-call-args {
+      margin: 0;
+      color: var(--muted);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .chat-input-bar {
+      padding: 14px 16px;
+      border-top: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      display: flex;
+      gap: 8px;
+    }
+    .chat-input-bar input {
+      flex: 1;
+      background: rgba(7, 11, 20, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .chat-input-bar input:focus { border-color: var(--accent); }
+    .chat-input-bar button {
+      background: var(--accent);
+      color: #06131f;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .chat-input-bar button:hover:not(:disabled) { opacity: 0.92; }
+    .chat-input-bar button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Dark-themed MapLibre popup */
+    .maplibregl-popup-content {
+      background: rgba(11, 17, 30, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      color: var(--text);
+      padding: 0;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6);
+      min-width: 220px;
+      max-width: 320px;
+      overflow: hidden;
+    }
+    .maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
+      border-top-color: rgba(11, 17, 30, 0.94);
+    }
+    .maplibregl-popup-anchor-top .maplibregl-popup-tip {
+      border-bottom-color: rgba(11, 17, 30, 0.94);
+    }
+    .maplibregl-popup-anchor-left .maplibregl-popup-tip {
+      border-right-color: rgba(11, 17, 30, 0.94);
+    }
+    .maplibregl-popup-anchor-right .maplibregl-popup-tip {
+      border-left-color: rgba(11, 17, 30, 0.94);
+    }
+    .maplibregl-popup-close-button {
+      color: var(--muted);
+      font-size: 16px;
+      padding: 6px 10px;
+      right: 2px;
+      top: 2px;
+    }
+    .maplibregl-popup-close-button:hover {
+      color: var(--text-bright);
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .popup-header {
+      padding: 9px 28px 9px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      background: rgba(34, 211, 238, 0.06);
+    }
+    .popup-body {
+      padding: 8px 12px 10px;
+      max-height: 220px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12px;
+    }
+    .popup-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      padding-bottom: 4px;
+    }
+    .popup-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .popup-key {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+    .popup-val {
+      color: var(--text-bright);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      text-align: right;
+      word-break: break-word;
+    }
+
+    @media (max-width: 1100px) {
+      .layout {
+        display: grid;
+        grid-template-columns: 1fr;
+        grid-template-rows: 220px 300px 1fr;
+        overflow-y: auto;
+      }
+      .map-pane {
+        position: relative;
+        inset: auto;
+        grid-row: 2;
+      }
+      .sidebar, .chat-pane {
+        position: relative;
+        top: auto;
+        bottom: auto;
+        left: auto;
+        right: auto;
+        width: auto;
+        border-radius: 12px;
+        margin: 8px;
+      }
+      .sidebar { grid-row: 1; }
+      .chat-pane { grid-row: 3; }
+      .map-overlay {
+        left: 12px;
+        top: 12px;
+        max-width: calc(100% - 24px);
+      }
+      .basemap-control {
+        left: 12px;
+        bottom: 12px;
+      }
+      .maplibregl-ctrl-bottom-right {
+        right: 8px !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <h1>MCP Spatial Assistant</h1>
+    </div>
+    <div id="model-popover-wrap" class="model-popover-wrap">
+      <button id="model-pill-btn" class="model-pill-btn" type="button" aria-haspopup="true" aria-expanded="false">
+        <span id="status-dot" class="status-dot"></span>
+        <span id="model-pill-label">Checking Ollama...</span>
+        <span class="model-pill-chevron" aria-hidden="true">▾</span>
+      </button>
+      <div id="model-popover" class="model-popover" role="dialog" aria-label="AI Model Settings" hidden>
+        <div class="popover-status-row">
+          <span id="popover-status-dot" class="status-dot"></span>
+          <span id="popover-status-text">Checking Ollama...</span>
+        </div>
+        <div class="popover-field">
+          <label class="popover-label" for="provider-select">Provider</label>
+          <select id="provider-select" title="AI Provider">
+            <option value="ollama">Local Ollama</option>
+            <option value="gemini">Google Gemini</option>
+            <option value="claude">Anthropic Claude</option>
+          </select>
+        </div>
+        <div class="popover-field">
+          <label class="popover-label" for="model-select">Model</label>
+          <select id="model-select" title="Model name"></select>
+        </div>
+        <div id="api-key-row" class="popover-field" style="display:none;">
+          <label class="popover-label" for="api-key-input">API Key</label>
+          <input id="api-key-input" type="password" placeholder="Paste API key (saved in browser only)" autocomplete="off" />
+        </div>
+        <details class="popover-advanced">
+          <summary>Advanced</summary>
+          <div class="temp-row">
+            <div class="temp-header">
+              <label for="temperature-input">Temperature</label>
+              <span id="temperature-value" class="temp-value">0</span>
+            </div>
+            <input id="temperature-input" type="range" min="0" max="1" step="0.1" value="0" />
+          </div>
+        </details>
+      </div>
+    </div>
+  </header>
+  <div id="warning-banner" role="alert">
+    <span id="warning-banner-text"></span>
+    <button id="warning-banner-close" class="banner-dismiss" type="button" aria-label="Dismiss">Dismiss</button>
+  </div>
+
+  <div class="layout">
+    <main class="map-pane">
+      <div id="map"></div>
+      <div id="map-overlay" class="map-overlay">Select a layer to preview</div>
+      <div id="basemap-control" class="basemap-control">
+        <button id="basemap-btn" class="basemap-btn" type="button" aria-haspopup="true" aria-expanded="false" title="Switch basemap">
+          <img id="basemap-btn-thumb" class="basemap-btn-thumb" src="https://a.basemaps.cartocdn.com/dark_all/12/1171/1566@2x.png" alt="" />
+          <span id="basemap-btn-label">Dark Matter</span>
+          <span class="basemap-btn-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div id="basemap-popover" class="basemap-popover" role="dialog" aria-label="Basemap Selector" hidden>
+          <div class="basemap-popover-title">Basemap</div>
+          <div id="basemap-grid" class="basemap-grid"></div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="sidebar">
+      <div id="dropzone" class="dropzone">
+        Drop <strong>.geojson</strong>, <strong>.gpkg</strong>, <strong>.parquet</strong>, or zipped <strong>.shp</strong> here<br/>
+        <span style="font-size:11px;opacity:0.8">or click to browse</span>
+        <input id="file-input" type="file" accept=".geojson,.gpkg,.parquet,.zip" hidden />
+      </div>
+      <div id="upload-status" style="font-size:12px;color:var(--muted);"></div>
+      <h2 class="section-title">
+        <span>Layers</span>
+        <button id="refresh-btn" class="refresh-btn">Refresh</button>
+      </h2>
+      <div id="layer-list" class="layer-list"></div>
+    </aside>
+
+    <section class="chat-pane">
+      <div class="starters">
+        <button class="starter-btn" data-prompt="List all available geospatial layers in my data directory, then summarize dc_census_tracts.geojson including its CRS, geometry type, bounding box, and mean AREALAND.">Summarize DC Tracts</button>
+        <button class="starter-btn" data-prompt="How many features in dc_census_tracts.geojson are within ne_110m_admin_0_countries.geojson? Show the first 5 tract names.">Spatial Filter DC</button>
+        <button class="starter-btn" data-prompt="Buffer dc_census_tracts.geojson by 500 meters in a metric CRS and count how many features in ne_110m_admin_0_countries.geojson intersect it.">500m Buffer &amp; Count</button>
+        <button class="starter-btn" data-prompt="Filter dc_census_tracts.geojson intersecting ne_110m_admin_0_countries.geojson, buffer by 250 meters, and export as dc_tracts_250m in geojson format.">Filter, Buffer &amp; Export</button>
+      </div>
+      <div id="messages" class="messages"></div>
+      <form id="chat-form" class="chat-input-bar">
+        <input id="chat-input" type="text" placeholder="Ask a geospatial question..." autocomplete="off" />
+        <button id="send-btn" type="submit">Send</button>
+      </form>
+    </section>
+  </div>
+
+  <script>
+    const chatHistory = [];
+    let activeLayer = null;
+    let chatBusy = false;
+    let healthData = null;
+
+    const DEFAULT_MODELS = {
+      ollama: "qwen2.5:14b",
+      gemini: "gemini-3.5-flash-lite",
+      claude: "claude-sonnet-4-20250514"
+    };
+
+    const PROVIDER_MODELS = {
+      ollama: ["qwen2.5:14b", "qwen2.5:7b", "llama3.1:8b", "mistral-nemo:latest"],
+      gemini: ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"],
+      claude: ["claude-sonnet-4-20250514", "claude-3-7-sonnet-20250219", "claude-3-5-haiku-20241022"]
+    };
+
+    const popoverWrap = document.getElementById("model-popover-wrap");
+    const modelPillBtn = document.getElementById("model-pill-btn");
+    const modelPopover = document.getElementById("model-popover");
+    const modelPillLabel = document.getElementById("model-pill-label");
+    const statusDot = document.getElementById("status-dot");
+    const popoverStatusDot = document.getElementById("popover-status-dot");
+    const popoverStatusText = document.getElementById("popover-status-text");
+    const providerSelect = document.getElementById("provider-select");
+    const modelSelect = document.getElementById("model-select");
+    const apiKeyInput = document.getElementById("api-key-input");
+    const apiKeyRow = document.getElementById("api-key-row");
+    const temperatureInput = document.getElementById("temperature-input");
+    const temperatureValue = document.getElementById("temperature-value");
+
+    function setPopoverOpen(open) {
+      modelPopover.hidden = !open;
+      modelPillBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    modelPillBtn.onclick = (e) => {
+      e.stopPropagation();
+      setPopoverOpen(modelPopover.hidden);
+    };
+
+    document.addEventListener("click", (e) => {
+      if (!modelPopover.hidden && !popoverWrap.contains(e.target)) {
+        setPopoverOpen(false);
+      }
+      if (!basemapPopover.hidden && !basemapControl.contains(e.target)) {
+        setBasemapPopoverOpen(false);
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (!modelPopover.hidden) {
+          setPopoverOpen(false);
+          modelPillBtn.focus();
+        }
+        if (!basemapPopover.hidden) {
+          setBasemapPopoverOpen(false);
+          basemapBtn.focus();
+        }
+      }
+    });
+
+    function populateModelOptions(provider, preferredModel) {
+      const candidates = new Set();
+      if (provider === "ollama" && Array.isArray(healthData?.available_models) && healthData.available_models.length > 0) {
+        for (const m of healthData.available_models) {
+          if (m) candidates.add(m);
+        }
+      }
+      for (const m of PROVIDER_MODELS[provider] || []) {
+        candidates.add(m);
+      }
+      if (preferredModel) {
+        candidates.add(preferredModel);
+      }
+      modelSelect.innerHTML = "";
+      for (const m of candidates) {
+        const opt = document.createElement("option");
+        opt.value = m;
+        opt.textContent = m;
+        modelSelect.appendChild(opt);
+      }
+      modelSelect.value = preferredModel || DEFAULT_MODELS[provider];
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function loadProviderSettings() {
+      const savedProvider = localStorage.getItem("spatial_provider") || "ollama";
+      providerSelect.value = savedProvider;
+      let savedModel = localStorage.getItem(`spatial_model_${savedProvider}`) || DEFAULT_MODELS[savedProvider];
+      if (savedProvider === "gemini" && savedModel === "gemini-2.5-flash") {
+        savedModel = DEFAULT_MODELS.gemini;
+        localStorage.setItem("spatial_model_gemini", savedModel);
+      }
+      populateModelOptions(savedProvider, savedModel);
+      apiKeyInput.value = localStorage.getItem(`spatial_key_${savedProvider}`) || "";
+      apiKeyRow.style.display = savedProvider === "ollama" ? "none" : "flex";
+
+      const savedTemp = localStorage.getItem("spatial_temperature") ?? "0";
+      temperatureInput.value = savedTemp;
+      temperatureValue.textContent = savedTemp;
+    }
+
+    function showBanner(message, level = "warn") {
+      const banner = document.getElementById("warning-banner");
+      const textEl = document.getElementById("warning-banner-text");
+      textEl.textContent = message;
+      banner.className = level === "error" ? "error" : "";
+      banner.style.display = "flex";
+    }
+
+    function hideBanner() {
+      const banner = document.getElementById("warning-banner");
+      banner.style.display = "none";
+      banner.className = "";
+    }
+
+    document.getElementById("warning-banner-close").onclick = hideBanner;
+
+    async function readErrorDetail(res) {
+      try {
+        const body = await res.json();
+        if (typeof body?.detail === "string") return body.detail;
+        if (body?.detail?.error) return body.detail.error;
+        if (typeof body?.error === "string") return body.error;
+      } catch {
+        // Fallback to HTTP status text when response body is not JSON.
+      }
+      return res.statusText || `HTTP ${res.status}`;
+    }
+
+    function setStatusIndicator(state, pillText, detailText) {
+      statusDot.className = `status-dot ${state}`;
+      popoverStatusDot.className = `status-dot ${state}`;
+      modelPillLabel.textContent = pillText;
+      popoverStatusText.textContent = detailText || pillText;
+    }
+
+    function updateStatusPill() {
+      const provider = providerSelect.value;
+      const model = modelSelect.value || DEFAULT_MODELS[provider];
+
+      if (provider === "ollama") {
+        if (healthData && healthData.ollama_running && healthData.model_available) {
+          setStatusIndicator("ok", `Ollama · ${model}`, `Ollama Ready (${model})`);
+          hideBanner();
+        } else if (healthData) {
+          const state = healthData.ollama_running ? "warn" : "err";
+          const label = healthData.ollama_running ? "Model Missing" : "Ollama Offline";
+          setStatusIndicator(state, `Ollama · ${label}`, label);
+          showBanner(healthData.warning || "Ollama is not ready.", "warn");
+        }
+        return;
+      }
+
+      const hasEnvKey = healthData?.env_keys?.[provider];
+      const hasUiKey = Boolean(apiKeyInput.value.trim());
+      const label = provider === "gemini" ? "Gemini" : "Claude";
+      if (hasUiKey || hasEnvKey) {
+        setStatusIndicator("ok", `${label} · ${model}`, `${label} Ready (${model})`);
+        hideBanner();
+      } else {
+        setStatusIndicator("warn", `${label} · Key Needed`, `${label} API key needed`);
+        showBanner(`Enter your ${label} API key in the AI model settings popover (stored locally in your browser).`, "warn");
+      }
+    }
+
+    providerSelect.onchange = () => {
+      const p = providerSelect.value;
+      localStorage.setItem("spatial_provider", p);
+      const savedModel = localStorage.getItem(`spatial_model_${p}`) || DEFAULT_MODELS[p];
+      populateModelOptions(p, savedModel);
+      apiKeyInput.value = localStorage.getItem(`spatial_key_${p}`) || "";
+      apiKeyRow.style.display = p === "ollama" ? "none" : "flex";
+      updateStatusPill();
+    };
+    modelSelect.onchange = () => {
+      localStorage.setItem(`spatial_model_${providerSelect.value}`, modelSelect.value);
+      updateStatusPill();
+    };
+    apiKeyInput.oninput = () => {
+      localStorage.setItem(`spatial_key_${providerSelect.value}`, apiKeyInput.value.trim());
+      updateStatusPill();
+    };
+    temperatureInput.oninput = () => {
+      temperatureValue.textContent = temperatureInput.value;
+      localStorage.setItem("spatial_temperature", temperatureInput.value);
+    };
+
+    const BASEMAPS = [
+      {
+        id: "dark-matter",
+        name: "Dark Matter",
+        tag: "Dark",
+        preview: "https://a.basemaps.cartocdn.com/dark_all/12/1171/1566@2x.png",
+        style: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
+      },
+      {
+        id: "positron",
+        name: "Positron",
+        tag: "Light",
+        preview: "https://a.basemaps.cartocdn.com/light_all/12/1171/1566@2x.png",
+        style: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
+      },
+      {
+        id: "voyager",
+        name: "Voyager",
+        tag: "Streets",
+        preview: "https://a.basemaps.cartocdn.com/rastertiles/voyager/12/1171/1566@2x.png",
+        style: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json"
+      },
+      {
+        id: "satellite",
+        name: "Satellite",
+        tag: "Esri",
+        preview: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/12/1566/1171",
+        style: {
+          version: 8,
+          sources: {
+            esri: {
+              type: "raster",
+              tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+              tileSize: 256,
+              attribution: "Tiles &copy; Esri"
+            }
+          },
+          layers: [{ id: "esri-imagery", type: "raster", source: "esri" }]
+        }
+      },
+      {
+        id: "topo",
+        name: "World Topo",
+        tag: "Terrain",
+        preview: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/12/1566/1171",
+        style: {
+          version: 8,
+          sources: {
+            topo: {
+              type: "raster",
+              tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}"],
+              tileSize: 256,
+              attribution: "Tiles &copy; Esri"
+            }
+          },
+          layers: [{ id: "esri-topo", type: "raster", source: "topo" }]
+        }
+      },
+      {
+        id: "osm",
+        name: "OpenStreetMap",
+        tag: "OSM",
+        preview: "https://tile.openstreetmap.org/12/1171/1566.png",
+        style: {
+          version: 8,
+          sources: {
+            osm: {
+              type: "raster",
+              tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+              tileSize: 256,
+              attribution: "&copy; OpenStreetMap contributors"
+            }
+          },
+          layers: [{ id: "osm", type: "raster", source: "osm" }]
+        }
+      }
+    ];
+
+    let activeBasemapId = localStorage.getItem("spatial_basemap") || "dark-matter";
+    if (!BASEMAPS.some((b) => b.id === activeBasemapId)) {
+      activeBasemapId = "dark-matter";
+    }
+    let currentGeoJson = null;
+    let previewEventsBound = false;
+
+    const basemapControl = document.getElementById("basemap-control");
+    const basemapBtn = document.getElementById("basemap-btn");
+    const basemapBtnThumb = document.getElementById("basemap-btn-thumb");
+    const basemapBtnLabel = document.getElementById("basemap-btn-label");
+    const basemapPopover = document.getElementById("basemap-popover");
+    const basemapGrid = document.getElementById("basemap-grid");
+
+    function setBasemapPopoverOpen(open) {
+      basemapPopover.hidden = !open;
+      basemapBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    basemapBtn.onclick = (e) => {
+      e.stopPropagation();
+      setBasemapPopoverOpen(basemapPopover.hidden);
+    };
+
+    function renderBasemapCards() {
+      const current = BASEMAPS.find((b) => b.id === activeBasemapId) || BASEMAPS[0];
+      basemapBtnThumb.src = current.preview;
+      basemapBtnLabel.textContent = current.name;
+
+      basemapGrid.innerHTML = "";
+      for (const bm of BASEMAPS) {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "basemap-card" + (bm.id === activeBasemapId ? " active" : "");
+        card.innerHTML = `
+          <img class="basemap-thumb" src="${escapeHtml(bm.preview)}" alt="${escapeHtml(bm.name)} preview" loading="lazy" />
+          <div class="basemap-card-meta">
+            <span class="basemap-card-name">${escapeHtml(bm.name)}</span>
+            <span class="basemap-card-tag">${escapeHtml(bm.tag)}</span>
+          </div>
+        `;
+        card.onclick = () => selectBasemap(bm.id);
+        basemapGrid.appendChild(card);
+      }
+    }
+
+    const initialBasemap = BASEMAPS.find((b) => b.id === activeBasemapId) || BASEMAPS[0];
+    const map = new maplibregl.Map({
+      container: "map",
+      style: initialBasemap.style,
+      center: [-77.03, 38.90],
+      zoom: 10
+    });
+    renderBasemapCards();
+
+    function selectBasemap(id) {
+      const bm = BASEMAPS.find((b) => b.id === id);
+      if (!bm) return;
+      if (bm.id === activeBasemapId) {
+        setBasemapPopoverOpen(false);
+        return;
+      }
+      activeBasemapId = bm.id;
+      localStorage.setItem("spatial_basemap", bm.id);
+      renderBasemapCards();
+      setBasemapPopoverOpen(false);
+
+      map.once("style.load", () => {
+        if (currentGeoJson) {
+          ensurePreviewLayers(currentGeoJson);
+        }
+      });
+      map.setStyle(bm.style);
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch("/api/health");
+        if (!res.ok) {
+          const detail = await readErrorDetail(res);
+          setStatusIndicator("err", "Server Error", `Server Error: ${detail}`);
+          showBanner(`Health check failed: ${detail}`, "error");
+          return;
+        }
+        healthData = await res.json();
+        if (providerSelect.value === "ollama") {
+          populateModelOptions("ollama", modelSelect.value || DEFAULT_MODELS.ollama);
+        }
+        updateStatusPill();
+      } catch (err) {
+        setStatusIndicator("err", "Server Unreachable", "Cannot reach backend server");
+        showBanner(`Cannot reach backend server: ${err.message || err}`, "error");
+      }
+    }
+
+    async function loadLayers() {
+      try {
+        const res = await fetch("/api/layers");
+        if (!res.ok) {
+          const detail = await readErrorDetail(res);
+          showBanner(`Failed to load layers: ${detail}`, "error");
+          return;
+        }
+        const data = await res.json();
+        const list = document.getElementById("layer-list");
+        list.innerHTML = "";
+        for (const layer of data.layers) {
+          const item = document.createElement("div");
+          item.className = "layer-item" + (activeLayer === layer.name ? " active" : "");
+          const badge = layer.is_export ? `<span class="badge">export</span>` : "";
+
+          const info = document.createElement("div");
+          info.className = "layer-info";
+          info.innerHTML = `
+            <div class="layer-name-row">
+              <span class="layer-name" title="${escapeHtml(layer.name)}">${escapeHtml(layer.name)}</span>
+              ${badge}
+            </div>
+            <div class="layer-meta">
+              <span class="layer-tag">${escapeHtml(layer.format.toUpperCase())}</span>
+              <span>${layer.feature_count} features</span>
+              <span class="layer-tag">${escapeHtml(layer.crs || "No CRS")}</span>
+            </div>
+          `;
+
+          const delBtn = document.createElement("button");
+          delBtn.className = "delete-btn";
+          delBtn.title = `Delete ${layer.name}`;
+          delBtn.textContent = "×";
+          delBtn.onclick = (e) => {
+            e.stopPropagation();
+            deleteLayer(layer.name);
+          };
+
+          item.appendChild(info);
+          item.appendChild(delBtn);
+          item.onclick = () => previewLayer(layer.name);
+          list.appendChild(item);
+        }
+      } catch (err) {
+        showBanner(`Failed to load layers: ${err.message || err}`, "error");
+      }
+    }
+
+    async function deleteLayer(name) {
+      const encoded = name.split("/").map(encodeURIComponent).join("/");
+      try {
+        const res = await fetch(`/api/layers/${encoded}`, { method: "DELETE" });
+        if (!res.ok) {
+          const detail = await readErrorDetail(res);
+          document.getElementById("upload-status").textContent = `Delete failed: ${detail}`;
+          showBanner(`Delete failed: ${detail}`, "error");
+          return;
+        }
+        if (activeLayer === name) {
+          activeLayer = null;
+          currentGeoJson = null;
+          if (map.getSource("preview")) {
+            map.getSource("preview").setData({ type: "FeatureCollection", features: [] });
+          }
+          document.getElementById("map-overlay").textContent = "Select a layer to preview";
+        }
+        await loadLayers();
+      } catch (err) {
+        showBanner(`Delete failed: ${err.message || err}`, "error");
+      }
+    }
+
+    function computeBounds(geojson) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      function visit(coords) {
+        if (typeof coords[0] === "number") {
+          if (coords[0] < minX) minX = coords[0];
+          if (coords[1] < minY) minY = coords[1];
+          if (coords[0] > maxX) maxX = coords[0];
+          if (coords[1] > maxY) maxY = coords[1];
+        } else {
+          for (const c of coords) visit(c);
+        }
+      }
+      for (const f of geojson.features || []) {
+        if (f.geometry && f.geometry.coordinates) visit(f.geometry.coordinates);
+      }
+      return isFinite(minX) ? [[minX, minY], [maxX, maxY]] : null;
+    }
+
+    function ensurePreviewLayers(geojson) {
+      if (map.getSource("preview")) {
+        map.getSource("preview").setData(geojson);
+        return;
+      }
+      map.addSource("preview", { type: "geojson", data: geojson });
+      map.addLayer({
+        id: "preview-fill",
+        type: "fill",
+        source: "preview",
+        paint: { "fill-color": "#22d3ee", "fill-opacity": 0.25 }
+      });
+      map.addLayer({
+        id: "preview-line",
+        type: "line",
+        source: "preview",
+        paint: { "line-color": "#22d3ee", "line-width": 2 }
+      });
+      map.addLayer({
+        id: "preview-point",
+        type: "circle",
+        source: "preview",
+        filter: ["==", "$type", "Point"],
+        paint: {
+          "circle-radius": 5.5,
+          "circle-color": "#22d3ee",
+          "circle-stroke-width": 1.5,
+          "circle-stroke-color": "#070b14"
+        }
+      });
+      if (!previewEventsBound) {
+        for (const layerId of ["preview-fill", "preview-point"]) {
+          map.on("click", layerId, (e) => showPopup(e));
+          map.on("mouseenter", layerId, () => { map.getCanvas().style.cursor = "pointer"; });
+          map.on("mouseleave", layerId, () => { map.getCanvas().style.cursor = ""; });
+        }
+        previewEventsBound = true;
+      }
+    }
+
+    async function previewLayer(name) {
+      activeLayer = name;
+      loadLayers();
+      const overlay = document.getElementById("map-overlay");
+      overlay.textContent = `Loading ${name}...`;
+      const encoded = name.split("/").map(encodeURIComponent).join("/");
+      try {
+        const res = await fetch(`/api/geojson/${encoded}`);
+        if (!res.ok) {
+          const detail = await readErrorDetail(res);
+          overlay.textContent = `Error: ${detail}`;
+          showBanner(`Preview failed for '${name}': ${detail}`, "error");
+          return;
+        }
+        const total = res.headers.get("X-Total-Features");
+        const returned = res.headers.get("X-Returned-Features");
+        const geojson = await res.json();
+
+        currentGeoJson = geojson;
+        ensurePreviewLayers(geojson);
+
+        const bounds = computeBounds(geojson);
+        if (bounds) {
+          const isWide = window.innerWidth > 1100;
+          const padding = isWide ? { top: 56, bottom: 48, left: 340, right: 468 } : 36;
+          map.fitBounds(bounds, { padding, maxZoom: 14 });
+        }
+        overlay.textContent = `${name} (${returned}/${total} features shown)`;
+      } catch (err) {
+        const msg = err.message || String(err);
+        overlay.textContent = `Error: ${msg}`;
+        showBanner(`Preview failed for '${name}': ${msg}`, "error");
+      }
+    }
+
+    function showPopup(e) {
+      const feature = e.features?.[0];
+      const props = feature?.properties;
+      if (!props) return;
+      const entries = Object.entries(props);
+      const rows = entries.length > 0
+        ? entries.slice(0, 12).map(([k, v]) => `
+            <div class="popup-row">
+              <span class="popup-key">${escapeHtml(k)}</span>
+              <span class="popup-val">${escapeHtml(v === null || v === undefined ? "—" : v)}</span>
+            </div>
+          `).join("")
+        : `<div class="popup-row"><span class="popup-key">No attributes</span></div>`;
+
+      new maplibregl.Popup({ maxWidth: "320px" })
+        .setLngLat(e.lngLat)
+        .setHTML(`
+          <div class="popup-header">${escapeHtml(activeLayer || "Feature Attributes")}</div>
+          <div class="popup-body">${rows}</div>
+        `)
+        .addTo(map);
+    }
+
+    async function uploadFile(file) {
+      const status = document.getElementById("upload-status");
+      status.textContent = `Uploading ${file.name}...`;
+      const form = new FormData();
+      form.append("file", file);
+      try {
+        const res = await fetch("/api/upload", { method: "POST", body: form });
+        if (!res.ok) {
+          const detail = await readErrorDetail(res);
+          status.textContent = `Upload failed: ${detail}`;
+          showBanner(`Upload failed: ${detail}`, "error");
+          return;
+        }
+        const data = await res.json();
+        status.textContent = `Uploaded ${data.uploaded} (${data.feature_count} features)`;
+        updateStatusPill();
+        await loadLayers();
+        previewLayer(data.uploaded);
+      } catch (err) {
+        const msg = err.message || String(err);
+        status.textContent = `Upload failed: ${msg}`;
+        showBanner(`Upload failed: ${msg}`, "error");
+      }
+    }
+
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("file-input");
+    dropzone.onclick = () => fileInput.click();
+    fileInput.onchange = (e) => { if (e.target.files[0]) uploadFile(e.target.files[0]); };
+    dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add("dragover"); };
+    dropzone.ondragleave = () => dropzone.classList.remove("dragover");
+    dropzone.ondrop = (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]);
+    };
+
+    function appendMessage(role, text, toolTrace = []) {
+      const container = document.getElementById("messages");
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+
+      if (role === "assistant" && typeof marked !== "undefined" && marked.parse) {
+        const contentEl = document.createElement("div");
+        contentEl.className = "msg-content";
+        contentEl.innerHTML = marked.parse(text, { breaks: true, gfm: true });
+        div.appendChild(contentEl);
+      } else {
+        div.textContent = text;
+      }
+
+      if (toolTrace.length > 0) {
+        const details = document.createElement("details");
+        details.className = "tool-trace";
+
+        const totalMs = toolTrace.reduce((acc, t) => acc + (Number(t.duration_ms) || 0), 0);
+        const summary = document.createElement("summary");
+        summary.textContent = `Tool calls used (${toolTrace.length} · ${totalMs.toFixed(1)} ms)`;
+        details.appendChild(summary);
+
+        for (const tc of toolTrace) {
+          const card = document.createElement("div");
+          card.className = "tool-call-card";
+
+          const header = document.createElement("div");
+          header.className = "tool-call-header";
+
+          const nameEl = document.createElement("span");
+          nameEl.className = "tool-call-name";
+          nameEl.textContent = tc.name || tc.tool || "unknown";
+
+          const metaEl = document.createElement("span");
+          metaEl.className = "tool-call-meta";
+
+          const statusEl = document.createElement("span");
+          const isOk = tc.ok !== false;
+          statusEl.className = `tool-status ${isOk ? "ok" : "err"}`;
+          statusEl.textContent = isOk ? "ok" : "error";
+
+          const durEl = document.createElement("span");
+          durEl.className = "tool-duration";
+          durEl.textContent = `${tc.duration_ms ?? 0} ms`;
+
+          metaEl.appendChild(statusEl);
+          metaEl.appendChild(durEl);
+          header.appendChild(nameEl);
+          header.appendChild(metaEl);
+
+          const argsEl = document.createElement("pre");
+          argsEl.className = "tool-call-args";
+          argsEl.textContent = JSON.stringify(tc.args ?? tc.arguments ?? {}, null, 2);
+
+          card.appendChild(header);
+          card.appendChild(argsEl);
+          details.appendChild(card);
+        }
+        div.appendChild(details);
+      }
+
+      container.appendChild(div);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function setChatBusy(busy) {
+      chatBusy = busy;
+      document.getElementById("send-btn").disabled = busy;
+      document.querySelectorAll(".starter-btn").forEach((b) => { b.disabled = busy; });
+    }
+
+    async function sendChat(message) {
+      if (chatBusy) return;
+      const input = document.getElementById("chat-input");
+      const container = document.getElementById("messages");
+      appendMessage("user", message);
+      input.value = "";
+      setChatBusy(true);
+
+      const thinking = document.createElement("div");
+      thinking.className = "msg assistant";
+      thinking.style.color = "var(--muted)";
+      const provider = providerSelect.value;
+      const model = modelSelect.value || DEFAULT_MODELS[provider];
+      const temperature = Number(temperatureInput.value) || 0;
+      thinking.textContent = `Thinking... (${provider}: ${model})`;
+      container.appendChild(thinking);
+      container.scrollTop = container.scrollHeight;
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message,
+            history: chatHistory,
+            provider,
+            model,
+            temperature,
+            api_key: apiKeyInput.value.trim() || null
+          })
+        });
+        thinking.remove();
+        if (!res.ok) {
+          const detail = await readErrorDetail(res);
+          showBanner(`Chat error: ${detail}`, "error");
+          appendMessage("assistant", `Error: ${detail}`);
+          return;
+        }
+        const data = await res.json();
+        updateStatusPill();
+        chatHistory.push({ role: "user", content: message });
+        chatHistory.push({ role: "assistant", content: data.answer });
+        appendMessage("assistant", data.answer, data.tool_trace || data.tool_calls || []);
+
+        if ((data.exported_layers || []).length > 0) {
+          await loadLayers();
+          previewLayer(data.exported_layers[data.exported_layers.length - 1]);
+        }
+      } catch (err) {
+        thinking.remove();
+        const msg = err.message || String(err);
+        showBanner(`Chat request failed: ${msg}`, "error");
+        appendMessage("assistant", `Request error: ${msg}`);
+      } finally {
+        setChatBusy(false);
+      }
+    }
+
+    document.getElementById("chat-form").onsubmit = (e) => {
+      e.preventDefault();
+      const val = document.getElementById("chat-input").value.trim();
+      if (val) sendChat(val);
+    };
+
+    document.querySelectorAll(".starter-btn").forEach((btn) => {
+      btn.onclick = () => sendChat(btn.dataset.prompt);
+    });
+
+    document.getElementById("refresh-btn").onclick = loadLayers;
+
+    loadProviderSettings();
+    checkHealth();
+    loadLayers();
+  </script>
+</body>
+</html>
